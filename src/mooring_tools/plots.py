@@ -1,4 +1,4 @@
-# plotting helpers for the burst statistics and gap-filling figures
+"""Plotting helpers for the burst statistics and gap-filling figures."""
 
 import matplotlib.pyplot as plt
 import pandas as pd

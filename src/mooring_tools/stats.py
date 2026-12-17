@@ -1,4 +1,4 @@
-"""calculate the median and median absolute deviation for the burst data"""
+"""Burst statistics (median, MAD) and harmonic gap filling for mooring time series."""
 
 from collections.abc import Hashable
 
@@ -8,7 +8,7 @@ import xarray as xr
 
 
 def get_scalar_vars(ds: xr.Dataset) -> list[Hashable]:
-    """Get the scalar variables from a dataset."""
+    """Return names of numeric data variables whose only dimension is `time`."""
     return [
         v
         for v in ds.data_vars
@@ -19,27 +19,35 @@ def get_scalar_vars(ds: xr.Dataset) -> list[Hashable]:
 def resample_burst_stats(
     ds: xr.Dataset, resample_period="900s", offset="3150s"
 ) -> pd.DataFrame:
-    """Resample the burst data to get median and median absolute deviation."""
+    """Compute the median and median absolute deviation (MAD) of each burst.
+
+    Bins are `resample_period` long, aligned to the start of the day plus
+    `offset`. Only the variables returned by `get_scalar_vars` are used.
+    Returns a DataFrame with (variable, stat) MultiIndex columns, where stat is
+    "median" or "mad". The index is the center of each bin.
+    """
 
     # select only scalar vars
     scalar_vars = get_scalar_vars(ds)
     # Next, convert the scalar variables to a data frame (this is done bc the built in xarray groupby function is a loop that fallsback to pandas but is much slower on the roundtripping data sets)
     ds_df = ds[scalar_vars].to_dataframe()
-    resampler = ds_df.resample("900s", origin="start_day", offset="3150s")
+    resampler = ds_df.resample(resample_period, origin="start_day", offset=offset)
     ds_median = resampler.median()
 
     # Now calculate the median absolute deviation
     ds_group_median = resampler.transform("median")
     deviations = (ds_df - ds_group_median).abs()
-    ds_mad = deviations.resample("900s", origin="start_day", offset="3150s").median()
+    ds_mad = deviations.resample(
+        resample_period, origin="start_day", offset=offset
+    ).median()
 
     ds_stats = (
         pd.concat([ds_median, ds_mad], axis=1, keys=["median", "mad"])
         .swaplevel(axis=1)
         .sort_index(axis=1)
     )
-    # Adjust back to the start of the sample period
-    ds_stats.index = ds_stats.index + pd.Timedelta("450s")
+    # Shift labels from the bin start to the bin center
+    ds_stats.index = ds_stats.index + pd.Timedelta(resample_period) / 2
     return ds_stats
 
 

@@ -46,7 +46,12 @@ def flag_and_flatten(
 
 
 def merge_ctd_dosta(ctd_flat, dosta_flat):
-    """Outer-merge flattened CTD and DOSTA tables and attach variable attributes."""
+    """Outer-merge flattened CTD and DOSTA tables on time into an xarray Dataset.
+
+    Inputs are outputs of `flag_and_flatten`. Each `<var>_<stat>` column gets
+    `VARIABLE_ATTRS[var]` plus `STAT_ATTRS[stat]`; `*_modeled_flag` columns get
+    `FLAG_ATTRS`.
+    """
     merged = pd.merge(
         ctd_flat, dosta_flat, left_index=True, right_index=True, how="outer"
     )
